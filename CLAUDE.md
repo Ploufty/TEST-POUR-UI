@@ -42,10 +42,12 @@ scripts/                Outils de maintenance (Node.js, sans dépendance)
   ajouter-outil.mjs     Assistant en questions/réponses pour créer une fiche
   securite.mjs          Contrôle de sécurité (secrets, fichiers sensibles, CSP…)
 
-.github/workflows/mise-a-jour.yml   GitHub : relance generer.mjs à chaque envoi sur la branche Clean
+.github/workflows/mise-a-jour.yml   GitHub : relance generer.mjs à chaque envoi sur main, master ou Clean
 .gitlab-ci.yml                      Forge (GitLab) : génère puis publie sur GitLab Pages
 .gitlab/                            Modèles de ticket et de demande de fusion « Nouvel-outil »
 README.md                           Présentation courte
+IMPORTER-DANS-UN-NOUVEAU-DEPOT.md   Tutoriel : créer un nouveau dépôt à partir du zip
+CHARTE-UI.md                        Charte d'interface à réutiliser dans les autres projets (aussi utilisable comme skill Claude)
 AJOUTER-UN-OUTIL.md                 Tutoriel pour les collègues (sans connaissances techniques)
 CLAUDE.md                           Ce guide (lu automatiquement par Claude Code)
 ```
@@ -76,7 +78,7 @@ Outils/                     scripts/generer.mjs              index.html (dans le
 3. **`script.js`** lit `window.APPS1D`, génère les sections, les cartes et le menu, puis active les interactions.
    Tous les textes venant des fiches sont **échappés** (fonction `esc`) : une fiche ne peut pas injecter de HTML.
 4. **Automatismes :**
-   - sur GitHub, le workflow `mise-a-jour.yml` exécute `npm run generer` à chaque envoi sur `Clean` et enregistre `outils.js` s'il a changé (commit « Mise à jour automatique… ») ;
+   - sur GitHub, le workflow `mise-a-jour.yml` exécute `npm run generer` à chaque envoi sur `main`, `master` ou `Clean` et enregistre `outils.js` s'il a changé (commit « Mise à jour automatique… ») ;
    - sur la Forge, `.gitlab-ci.yml` fait la même chose puis publie.
 
 ### Format des fichiers de données
@@ -132,13 +134,29 @@ Dans `index.html` :
 
 Pour le logo : déposer `logo.png` à la racine, décommenter la ligne `<img src="logo.png">` dans `index.html`, puis lancer `npm run generer` (le logo est alors ajouté au hors ligne).
 
-### Changer les couleurs, la police ou l'aspect
+### Changer les couleurs du site (palettes)
+Le site a deux couleurs principales : **primaire** (titres, boutons, liens actifs) et **accent** (mots en couleur, détails).
+Elles viennent d'une **palette**, choisie par un seul mot dans `index.html` :
+```html
+<html lang="fr" data-palette="republique" …>
+```
+Palettes prêtes (définies dans `style.css`, section 2a) : `republique` (bleu/rouge, par défaut), `ocean`, `foret`, `aubergine`, `ardoise`.
+Toutes sont vérifiées AA en clair et en sombre. Les teintes douces (formes du fond, survols, encadrés) et la constellation sont calculées automatiquement.
+
+**Créer une palette :** copier les deux lignes d'une palette dans `style.css` (section 2a), changer le nom et les 4 couleurs
+(primaire et accent en clair, puis en sombre), puis mettre ce nom dans `data-palette`.
+Contraste exigé : au moins 4,5:1 sur blanc pour les couleurs claires, et sur `#1c1c2b` pour les couleurs sombres.
+Penser aussi à `theme_color` dans `manifest.webmanifest` (couleur de l'application installée).
+
+Les **couleurs des catégories** sont indépendantes : elles se choisissent dans `Outils/categories.json` (voir plus haut).
+
+### Changer la police ou l'aspect
 Tout est dans `style.css`, découpé en 11 sections numérotées :
 
 | Section | Contenu |
 |---|---|
 | 1 | Police Marianne (chargée depuis le paquet officiel du DSFR sur jsDelivr) |
-| 2 | **Thème** : toutes les couleurs en variables (`:root` = clair, `[data-theme="dark"]` = sombre, `[data-contrast="high"]` = contraste renforcé) |
+| 2 | **Palettes et thème** : 2a = palettes du site (`--primaire`, `--accent`) ; 2b = fond, textes et teintes douces (`:root` = clair, `[data-theme="dark"]` = sombre, `[data-contrast="high"]` = contraste renforcé) |
 | 3 | Couleurs des catégories |
 | 4 | Base (typographie, liens, focus clavier, conteneur) |
 | 5 | Fond animé (formes, points ; réagit à la souris `--px/--py` et au défilement `--s`) |
@@ -156,7 +174,7 @@ Pour changer une couleur, modifier **la variable**, jamais les valeurs dispersé
 1. préférences d'affichage (enregistrées dans le navigateur, valeurs contrôlées par `nettoyer`) ;
 2. rendu des outils et du menu ;
 3. recherche (insensible aux accents) ;
-4. défilement (barre de progression, fond, catégorie active) ;
+4. défilement (fond, bloc d'introduction, catégorie active) ;
 5. effets de souris (appareils à souris uniquement) ;
 6. constellation animée de l'en-tête (`<canvas>`, en pause hors écran) ;
 7. installation et hors ligne.
@@ -195,7 +213,7 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 
 ## 7. Publication
 
-- **GitHub Pages :** Settings › Pages › *Deploy from a branch* › **`Clean`** / (root). Pages publie la branche telle quelle, avec Jekyll, qui ignore les fichiers commençant par `.`.
+- **GitHub Pages :** Settings › Pages › *Deploy from a branch* › **`main`** (ou `Clean` dans le dépôt de test) / (root). Pages publie la branche telle quelle, avec Jekyll, qui ignore les fichiers commençant par `.`.
 - **Forge (GitLab) :** `.gitlab-ci.yml` exécute `npm run generer`, copie les fichiers du site dans `public/` et publie. Sur les autres branches, il ne fait que vérifier.
 - **Hors ligne :** chaque changement de contenu modifie `VERSION` dans `sw.js`, et les navigateurs récupèrent alors la nouvelle version. `outils.js` et les pages passent d'abord par le réseau, pour qu'un nouvel outil apparaisse tout de suite.
 
@@ -205,7 +223,7 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 
 | Symptôme | Cause et solution |
 |---|---|
-| Pages affiche le README | La source de Pages n'est pas la branche `Clean`. Voir la section 7. |
+| Pages affiche le README | La source de Pages n'est pas la bonne branche, ou les fichiers ont été importés dans un sous-dossier. Voir la section 7 et `IMPORTER-DANS-UN-NOUVEAU-DEPOT.md`. |
 | Un outil n'apparaît pas | `outils.js` n'a pas été régénéré : lancer `npm run generer`, ou vérifier l'onglet Actions de GitHub. |
 | « introuvable, mais X existe » | Erreur de majuscules dans `page` ou dans le nom du dossier. |
 | Page sans réglages ni thème après une modification | L'empreinte CSP n'est plus à jour : `npm run generer`. |
@@ -220,7 +238,8 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 - **Langue :** interface, messages, commentaires et documentation en **français**. Commits en anglais, avec les lignes d'attribution demandées.
 - **Aucune dépendance npm.** Les scripts n'utilisent que Node.js et le site n'utilise que des fichiers statiques. Ne pas réintroduire d'étape de compilation : le principe est « ouvrir `index.html` = voir la page ».
 - **Ne jamais modifier `outils.js` à la main.** Après toute modification de `Outils/`, du script du `<head>` ou des fichiers de l'accueil, lancer `npm run generer` et commiter les fichiers qu'il a modifiés.
-- **Style du code :** CSS par variables et sections numérotées ; JS en une seule fonction autonome, sans bibliothèque ; échapper tout texte injecté ; pas de gestionnaire d'événement dans le HTML (CSP).
+- **Interface :** toute modification visuelle doit rester conforme à `CHARTE-UI.md` (et la charte doit être mise à jour si le design évolue).
+- **Style du code :** CSS par variables et sections numérotées ; couleurs du site uniquement via `var(--primaire)` / `var(--accent)` (jamais de couleur écrite en dur) ; JS en une seule fonction autonome, sans bibliothèque ; échapper tout texte injecté ; pas de gestionnaire d'événement dans le HTML (CSP).
 - **Accessibilité à maintenir :** contraste AA, zones tactiles d'au moins 44 px, focus visible, `aria-label` sur les boutons-icônes, respect de `prefers-reduced-motion` et de `[data-motion="reduce"]`.
 - **Vérifier avant d'envoyer :**
   1. `node --check` sur chaque fichier JS modifié ;
@@ -242,3 +261,4 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 | v3 | Compilation pour la Forge (abandonnée) |
 | v4 | « Un outil = un dossier dans `Outils/` » avec une fiche `outil.json`, et contrôle de sécurité |
 | **Clean** | Page directement à la racine sans compilation, `outils.js` généré automatiquement, zéro dépendance |
+| Clean (suite) | Bandeau bleu-blanc-rouge et barre de progression retirés ; couleurs du site en palettes interchangeables (`data-palette`) |
