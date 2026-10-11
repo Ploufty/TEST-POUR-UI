@@ -93,7 +93,7 @@ En sombre, `--cat-soft` est l'accent à 12-14 % d'opacité.
 ### 2.4 Règles
 - **Jamais de couleur écrite en dur** dans les composants : uniquement `var(--primaire)`, `var(--accent)`, les neutres et `var(--cat)`.
 - Pas plus de **deux couleurs vives** sur un même écran, en plus des couleurs de catégories.
-- Pas de bandeau tricolore ni de dégradés décoratifs en pleine largeur.
+- **Rien en haut de page** : ni bandeau tricolore, ni barre de progression, ni dégradé décoratif en pleine largeur.
 
 ---
 
@@ -154,7 +154,6 @@ Toutes les tailles sont en **rem**, pour que les réglages s'appliquent partout.
 | **Sélecteur segmenté** | Choix exclusifs (Clair / Sombre / Système) : rangée de boutons dans un cadre arrondi `.9rem`. L'option choisie est remplie de la couleur primaire. |
 | **Interrupteur** | Rail de `2.75rem × 1.6rem` qui devient primaire quand il est activé, curseur blanc, mouvement à ressort. |
 | **Panneau (dialog)** | `<dialog>` natif, largeur `28rem`, rayon `1.25rem`, fond assombri et flouté (3 px), apparition « pop » à ressort. Se ferme avec Échap, un clic sur le fond ou le bouton Fermer. |
-| **Barre de progression** | 4 px fixée en haut de page, dégradé de la couleur primaire vers l'accent, qui suit le défilement. |
 | **Message d'attente** | Texte `--muted` centré, précédé d'un point accent qui pulse (« D'autres outils arrivent bientôt »). |
 | **Pied de page** | Centré, `.88rem`, `--muted`, filet supérieur. |
 
@@ -187,7 +186,7 @@ Toutes les tailles sont en **rem**, pour que les réglages s'appliquent partout.
 
 **Règles de mouvement :**
 - N'animer que `transform` et `opacity` (fluide, sans recalcul de mise en page) ; les gestionnaires de souris et de défilement passent par `requestAnimationFrame`.
-- Le JavaScript ne déplace rien lui-même : il met à jour des **variables CSS** (`--p`, `--s`, `--h`, `--px`, `--py`, `--mx`, `--my`, `--rx`, `--ry`).
+- Le JavaScript ne déplace rien lui-même : il met à jour des **variables CSS** (`--s`, `--h`, `--px`, `--py`, `--mx`, `--my`, `--rx`, `--ry`).
 - Effets de survol réservés aux appareils à souris (`(hover: hover) and (pointer: fine)`) ; le `<canvas>` se met en pause hors écran et quand l'onglet est caché.
 - Tout s'arrête avec `[data-motion="reduce"]`, appliqué selon la préférence système ou le réglage du panneau. Le contenu reste alors visible immédiatement.
 - Aucun texte ne doit bouger pendant qu'on le lit. Pas d'animation en boucle, sauf les décors discrets (fond, point qui pulse).
@@ -284,7 +283,6 @@ Structure HTML attendue :
 <head>  <!-- meta CSP, theme-color, manifest, police Marianne (préchargement), style.css, script de préférences -->  </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
-  <div class="progress" aria-hidden="true"></div>
   <div class="bg" aria-hidden="true">…formes du fond…</div>
   <header>
     <div class="brandbar container"> nom du site + boutons thème et Affichage </div>

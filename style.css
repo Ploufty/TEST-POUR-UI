@@ -90,10 +90,6 @@ svg { flex: none; }
   padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right));
 }
 
-.progress {
-  position: fixed; inset: 0 0 auto; height: 4px; z-index: 60; transform-origin: left; transform: scaleX(var(--p, 0));
-  background: linear-gradient(90deg, var(--primaire), var(--accent));
-}
 
 /* ---------- 5. FOND ANIMÉ (réagit à la souris et au défilement) ---------- */
 .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -295,7 +291,7 @@ legend { margin-bottom: .5rem; font-size: .9rem; font-weight: 700; }
 [data-motion="reduce"] .cat-icon, [data-motion="reduce"] .cat-head h2, [data-motion="reduce"] .cat-head p,
 [data-motion="reduce"] .layer, [data-motion="reduce"] .hero-content { opacity: 1; transform: none; }
 [data-motion="reduce"] .accent path { stroke-dashoffset: 0; }
-[data-motion="reduce"] .hero canvas, [data-motion="reduce"] .progress { display: none; }
+[data-motion="reduce"] .hero canvas { display: none; }
 @media (prefers-reduced-motion: reduce) { .blob, .soon::before { animation: none; } } /* sans JavaScript */
 
 /* ---------- 11. RESPONSIVE (du téléphone 320px à l'écran TBI 4K) ---------- */
@@ -329,7 +325,7 @@ legend { margin-bottom: .5rem; font-size: .9rem; font-weight: 700; }
 }
 @media (hover: none) { .card:hover { --lift: 0px; } .card:hover::before { animation: none; } }
 @media print {
-  .bg, .progress, .catnav, .actions, .hero canvas, .search, dialog { display: none !important; }
+  .bg, .catnav, .actions, .hero canvas, .search, dialog { display: none !important; }
   .js .grid > li, .js .cat-icon, .js .cat-head h2, .js .cat-head p { opacity: 1; transform: none; }
   .card { break-inside: avoid; box-shadow: none; }
 }

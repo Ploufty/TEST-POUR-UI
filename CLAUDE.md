@@ -174,7 +174,7 @@ Pour changer une couleur, modifier **la variable**, jamais les valeurs dispersé
 1. préférences d'affichage (enregistrées dans le navigateur, valeurs contrôlées par `nettoyer`) ;
 2. rendu des outils et du menu ;
 3. recherche (insensible aux accents) ;
-4. défilement (barre de progression, fond, catégorie active) ;
+4. défilement (fond, bloc d'introduction, catégorie active) ;
 5. effets de souris (appareils à souris uniquement) ;
 6. constellation animée de l'en-tête (`<canvas>`, en pause hors écran) ;
 7. installation et hors ligne.
@@ -261,4 +261,4 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 | v3 | Compilation pour la Forge (abandonnée) |
 | v4 | « Un outil = un dossier dans `Outils/` » avec une fiche `outil.json`, et contrôle de sécurité |
 | **Clean** | Page directement à la racine sans compilation, `outils.js` généré automatiquement, zéro dépendance |
-| Clean (suite) | Bandeau bleu-blanc-rouge retiré ; couleurs du site en palettes interchangeables (`data-palette`) |
+| Clean (suite) | Bandeau bleu-blanc-rouge et barre de progression retirés ; couleurs du site en palettes interchangeables (`data-palette`) |

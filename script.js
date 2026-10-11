@@ -101,8 +101,8 @@
     empty.hidden = [...counts.values()].some(Boolean);
   });
 
-  /* ================= 4. DÉFILEMENT : progression, fond, hero, menu collé ================= */
-  const hero = $('.hero'), bar = $('.progress'), bg = $('.bg'), heroContent = $('.hero-content'), catnav = nav.parentElement;
+  /* ================= 4. DÉFILEMENT : fond, hero, menu collé ================= */
+  const hero = $('.hero'), bg = $('.bg'), heroContent = $('.hero-content'), catnav = nav.parentElement;
   new IntersectionObserver(([e]) => {
     catnav.classList.toggle('stuck', !e.isIntersecting);
     if (e.isIntersecting && scrollY < hero.offsetTop + hero.offsetHeight / 2) { // retour en haut : menu neutre
@@ -113,7 +113,6 @@
   const onScroll = raf(() => {
     if (!motionOn()) return;
     const y = scrollY, max = Math.max(1, root.scrollHeight - innerHeight), p = Math.min(1, y / max);
-    bar.style.setProperty('--p', p);
     bg.style.setProperty('--s', p.toFixed(4));
     heroContent.style.setProperty('--h', Math.min(1, y / hero.offsetHeight).toFixed(3));
   });
