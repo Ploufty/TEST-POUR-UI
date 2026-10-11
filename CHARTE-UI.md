@@ -196,7 +196,7 @@ Toutes les tailles sont en **rem**, pour que les réglages s'appliquent partout.
 ## 7. Thèmes et préférences
 
 - Attributs sur `<html>` : `data-palette`, `data-theme` (`light` ou `dark`), `data-motion` (`full` ou `reduce`), `data-contrast` (`normal` ou `high`), ainsi que la variable `--text-scale`.
-- Un **petit script dans le `<head>`** applique les préférences enregistrées **avant le premier affichage**, pour éviter un flash de la mauvaise couleur.
+- Un **petit fichier `prefs.js`, chargé dans le `<head>`**, applique les préférences enregistrées **avant le premier affichage**, pour éviter un flash de la mauvaise couleur ; `script.js` le réutilise (une seule logique).
   - Stockage : clé `localStorage` propre au projet, au format `{ theme, text, motion, contrast }`.
   - Les valeurs relues sont **validées** : seules les valeurs connues sont acceptées.
 - Par défaut, l'interface **suit le système** (sombre et animations réduites).
@@ -238,7 +238,7 @@ Toutes les tailles sont en **rem**, pour que les réglages s'appliquent partout.
 
 - Fichiers : `index.html`, `style.css` (sections numérotées) et `script.js` (une seule fonction autonome, en blocs commentés). Le texte de l'interface et les commentaires sont en français.
 - **Aucune bibliothèque, aucune compilation obligatoire** : ouvrir `index.html` doit suffire.
-- **Politique de sécurité (CSP)** dans une balise `<meta>` : `script-src 'self'` plus l'empreinte des scripts intégrés ; polices limitées à `'self'` et `cdn.jsdelivr.net`.
+- **Politique de sécurité (CSP)** dans une balise `<meta>` : `script-src 'self'` (aucun script intégré au HTML) ; polices limitées à `'self'` et `cdn.jsdelivr.net`.
 - Aucun `onclick=` ni autre gestionnaire d'événement dans le HTML. Tout texte injecté est **échappé**.
 - Application installable (`manifest.webmanifest` et icônes 192/512/maskable) et hors ligne (service worker : réseau d'abord pour les pages, cache pour le reste).
 
@@ -258,8 +258,8 @@ Le **socle CSS des couleurs** est à copier tel quel, puis on reprend les sectio
   --primaire-doux: color-mix(in srgb, var(--primaire) 11%, #fff);
   --accent-doux: color-mix(in srgb, var(--accent) 9%, #fff);
   --on-accent: #ffffff;
-  --shadow: 0 2px 10px rgba(0, 0, 60, .06); --shadow-hover: 0 22px 40px -12px rgba(0, 0, 60, .25);
-  --radius: 1rem; --nav-h: 4rem;
+  --shadow: 0 2px 10px rgba(0, 0, 60, .06);
+  --radius: 1rem; --gouttiere: 1.5rem; --nav-h: 4rem;
   --font: Marianne, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
   color-scheme: light;
@@ -269,7 +269,7 @@ Le **socle CSS des couleurs** est à copier tel quel, puis on reprend les sectio
   --text: #eeeef6; --muted: #b4b4c6; --border: #33334a;
   --primaire-doux: color-mix(in srgb, var(--primaire) 14%, transparent);
   --accent-doux: color-mix(in srgb, var(--accent) 12%, transparent);
-  --on-accent: #11111b; --shadow: 0 2px 10px rgba(0, 0, 0, .35); --shadow-hover: 0 22px 40px -12px rgba(0, 0, 0, .6);
+  --on-accent: #11111b; --shadow: 0 2px 10px rgba(0, 0, 0, .35);
   color-scheme: dark;
 }
 [data-contrast="high"] { --muted: var(--text); --border: #6a6a80; }
@@ -280,7 +280,7 @@ Structure HTML attendue :
 
 ```html
 <html lang="fr" data-palette="republique" data-theme="light">
-<head>  <!-- meta CSP, theme-color, manifest, police Marianne (préchargement), style.css, script de préférences -->  </head>
+<head>  <!-- meta CSP, theme-color, manifest, style.css, <script src="prefs.js"> -->  </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <div class="bg" aria-hidden="true">…formes du fond…</div>

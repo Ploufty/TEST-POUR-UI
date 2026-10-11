@@ -10,7 +10,7 @@ export const FICHIER_CATEGORIES = join(OUTILS, 'categories.json');
 export const FICHE = 'outil.json';
 export const COULEURS = ['bleu', 'rouge', 'vert', 'orange', 'violet', 'turquoise'];
 export const CATEGORIE_PAR_DEFAUT = 'autres';
-const DESCRIPTION_MAX = 160;
+export const DESCRIPTION_MAX = 160;
 
 /* ---------- Outils de lecture ---------- */
 export function lireJSON(fichier) {
@@ -48,11 +48,14 @@ export function infosPage(fichier) {
 }
 
 /* ---------- Construction du catalogue ---------- */
-// Renvoie { categories, erreurs, avertissements, dossiers }
+// Dossiers d'outils : sous-dossiers de Outils/, sauf ceux qui commencent par « . » ou « _ » (ignorés)
+export const listerDossiers = () => readdirSync(OUTILS).filter(d => !/^[._]/.test(d) && lstatSync(join(OUTILS, d)).isDirectory()).sort();
+
+// Renvoie { categories, erreurs, avertissements }
 //   categories : [{ id, titre, court, description, icone, couleur, outils: [{ titre, description, icone, lien }] }]
 export function construireCatalogue() {
   const erreurs = [], avertissements = [];
-  if (!existsSync(OUTILS)) return { categories: [], erreurs: ['Le dossier Outils/ est introuvable.'], avertissements, dossiers: [] };
+  if (!existsSync(OUTILS)) return { categories: [], erreurs: ['Le dossier Outils/ est introuvable.'], avertissements };
 
   // 1. Catégories
   let cats = [];
@@ -69,9 +72,8 @@ export function construireCatalogue() {
   });
 
   // 2. Un dossier = un outil
-  const dossiers = readdirSync(OUTILS).filter(d => !d.startsWith('.') && !d.startsWith('_') && lstatSync(join(OUTILS, d)).isDirectory()).sort();
   const outils = [];
-  for (const d of dossiers) {
+  for (const d of listerDossiers()) {
     const ou = `Outils/${d}/`, cheminFiche = join(OUTILS, d, FICHE);
     let o;
     if (existsSync(cheminFiche)) {
@@ -109,11 +111,11 @@ export function construireCatalogue() {
           : `${ou} : la page « ${page} » est introuvable dans le dossier.`);
       }
     }
-    outils.push({ dossier: d, categorie: o.categorie, ordre: o.ordre ?? 1e9, titre: o.titre, description: o.description, icone: o.icone, lien });
+    outils.push({ categorie: o.categorie, ordre: o.ordre ?? 1e9, titre: o.titre, description: o.description, icone: o.icone, lien });
   }
 
   // 3. Regroupement par catégorie (ordre de categories.json, puis « ordre », puis titre)
-  const categories = cats.filter(c => ids.has(c?.id)).map(c => ({
+  const categories = cats.map(c => ({
     id: c.id, titre: c.titre, court: c.court || c.titre, description: c.description, icone: c.icone, couleur: c.couleur,
     outils: outils.filter(o => o.categorie === c.id)
       .sort((a, b) => a.ordre - b.ordre || String(a.titre).localeCompare(String(b.titre), 'fr'))
@@ -121,5 +123,5 @@ export function construireCatalogue() {
   })).filter(c => c.outils.length);
 
   if (!outils.length && !erreurs.length) erreurs.push('Aucun outil trouvé : déposez un dossier par outil dans Outils/.');
-  return { categories, erreurs, avertissements, dossiers };
+  return { categories, erreurs, avertissements };
 }

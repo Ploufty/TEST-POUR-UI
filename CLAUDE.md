@@ -24,6 +24,7 @@ Le site est **100 % statique** (HTML, CSS, JavaScript). Il n'y a ni serveur, ni 
 ```
 index.html              La page d'accueil (structure HTML)
 style.css               Toute l'apparence (couleurs, thèmes, animations, responsive)
+prefs.js                Préférences d'affichage (thème, texte, animations, contraste), appliquées avant le premier affichage
 script.js               Tout le fonctionnement (affichage des outils, menu, recherche, réglages, animations)
 outils.js               ⚙ GÉNÉRÉ : la liste des outils (ne jamais modifier à la main)
 sw.js                   Service worker : fonctionnement hors ligne (VERSION et CORE mis à jour automatiquement)
@@ -38,7 +39,7 @@ a-migrer/               Fiches des 8 outils de l'ancien site, en attente de leur
 
 scripts/                Outils de maintenance (Node.js, sans dépendance)
   catalogue.mjs         Lit Outils/, vérifie les fiches, construit la liste
-  generer.mjs           Écrit outils.js + met à jour la sécurité (CSP) et le hors ligne
+  generer.mjs           Écrit outils.js + met à jour le hors ligne (sw.js)
   ajouter-outil.mjs     Assistant en questions/réponses pour créer une fiche
   securite.mjs          Contrôle de sécurité (secrets, fichiers sensibles, CSP…)
 
@@ -63,16 +64,13 @@ le design ou le comportement de la page.
 Outils/                     scripts/generer.mjs              index.html (dans le navigateur)
 ├─ categories.json   ──┐                                      ├─ charge outils.js  → window.APPS1D
 ├─ outil-a/outil.json ─┼──►  lit, vérifie, trie  ──►  outils.js    └─ charge script.js → dessine les cartes
-└─ outil-b/outil.json ─┘     + met à jour CSP dans index.html
-                             + met à jour VERSION/CORE dans sw.js
+└─ outil-b/outil.json ─┘     + met à jour VERSION/CORE dans sw.js
 ```
 
 1. **`scripts/catalogue.mjs`** parcourt `Outils/`. Chaque sous-dossier est un outil. Les dossiers qui commencent par `.` ou `_` sont ignorés.
    - Si le dossier a une fiche `outil.json`, elle est lue et vérifiée.
    - Sinon, l'outil va dans la catégorie `autres`. Son titre et sa description sont lus dans les balises `<title>` et `<meta name="description">` de sa page.
-2. **`scripts/generer.mjs`** écrit `outils.js` (`window.APPS1D = { categories: [...] }`) et fait deux mises à jour :
-   - l'empreinte SHA-256 du petit script intégré à `index.html` dans la balise **Content-Security-Policy** ;
-   - `VERSION` (empreinte du contenu) et `CORE` (fichiers à garder hors ligne) dans `sw.js`.
+2. **`scripts/generer.mjs`** écrit `outils.js` (`window.APPS1D = { categories: [...] }`) et met à jour `VERSION` (empreinte du contenu) et `CORE` (fichiers à garder hors ligne) dans `sw.js`. Les adresses de la police Marianne sont relues dans les `@font-face` de `style.css`, seule source à modifier pour changer de version.
 
    Le script n'écrit un fichier que si son contenu change. Le relancer sans rien modifier ne produit donc aucun changement.
 3. **`script.js`** lit `window.APPS1D`, génère les sections, les cartes et le menu, puis active les interactions.
@@ -171,7 +169,7 @@ Pour changer une couleur, modifier **la variable**, jamais les valeurs dispersé
 
 ### Changer un comportement
 `script.js` est une seule fonction découpée en 7 blocs :
-1. préférences d'affichage (enregistrées dans le navigateur, valeurs contrôlées par `nettoyer`) ;
+1. préférences d'affichage : panneau et bouton thème (la lecture, la validation et l'application sont dans `prefs.js`) ;
 2. rendu des outils et du menu ;
 3. recherche (insensible aux accents) ;
 4. défilement (fond, bloc d'introduction, catégorie active) ;
@@ -181,7 +179,7 @@ Pour changer une couleur, modifier **la variable**, jamais les valeurs dispersé
 
 Les animations passent par des **variables CSS** que le script met à jour. Le script ne déplace jamais les éléments lui-même.
 
-⚠ Le petit `<script>` intégré dans le `<head>` de `index.html` applique les réglages avant l'affichage. **Après toute modification de ce script, lancer `npm run generer`**, sinon la politique de sécurité le bloquera (son empreinte a changé).
+`prefs.js` est chargé dans le `<head>` pour appliquer les réglages **avant** l'affichage (pas de flash de couleur) ; `script.js` le réutilise (`window.APPS1D_PREFS`). Pour ajouter un réglage, ne modifier que `prefs.js` et le panneau.
 
 ---
 
@@ -192,7 +190,7 @@ Toutes les commandes demandent Node.js 18 ou plus, et **aucun `npm install`**.
 | Commande | Rôle |
 |---|---|
 | `npm run ajouter` | Assistant : crée ou modifie une fiche, puis met la page à jour |
-| `npm run generer` | Relit `Outils/`, écrit `outils.js`, met à jour la CSP et `sw.js`, puis lance le contrôle de sécurité |
+| `npm run generer` | Relit `Outils/`, écrit `outils.js`, met à jour `sw.js`, puis lance le contrôle de sécurité |
 | `npm run verifier` | Vérifie les fiches sans rien écrire (code de sortie 1 en cas d'erreur) |
 | `npm run securite` | Contrôle de sécurité seul |
 | `npm run apercu` | `generer`, puis serveur local sur http://localhost:8080 (télécharge le petit serveur `http-server` au premier lancement) |
@@ -205,7 +203,7 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 
 - **Fiches :** `url` en `https://` uniquement ; `page` sans `..` ni `/` au début ; nom de fichier vérifié **en respectant les majuscules** (Windows ne fait pas la différence, le serveur si) ; catégorie et couleur prises dans une liste fermée.
 - **Affichage :** tout texte venant d'une fiche est échappé ; les réglages enregistrés dans le navigateur sont validés.
-- **CSP** dans `index.html` : seuls les scripts du site et l'empreinte du script intégré sont autorisés ; les polices ne peuvent venir que du site ou de `cdn.jsdelivr.net` ; aucun `onclick=` n'est permis dans le HTML.
+- **CSP** dans `index.html` (fixe, `script-src 'self'`) : seuls les fichiers du site peuvent s'exécuter, aucun script intégré au HTML ; les polices ne peuvent venir que du site ou de `cdn.jsdelivr.net` ; aucun `onclick=` n'est permis dans le HTML.
 - **`securite.mjs`** bloque la mise à jour en cas de clés privées, jetons (GitLab, GitHub, AWS, Google, API), mots de passe en clair, fichiers `.env`, `.sql`, `.key`, `.pem`, `.bak`, archives `.7z`/`.tar`/`.gz`, ou liens symboliques. Il signale aussi (sans bloquer) les ressources en `http://`, les scripts externes sans `integrity`, les `.zip` et documents bureautiques, et les fichiers de plus de 10 Mo.
 - **Données personnelles :** ne jamais déposer de données d'élèves dans `Outils/`. Tout le contenu de la branche est public.
 
@@ -226,7 +224,6 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 | Pages affiche le README | La source de Pages n'est pas la bonne branche, ou les fichiers ont été importés dans un sous-dossier. Voir la section 7 et `IMPORTER-DANS-UN-NOUVEAU-DEPOT.md`. |
 | Un outil n'apparaît pas | `outils.js` n'a pas été régénéré : lancer `npm run generer`, ou vérifier l'onglet Actions de GitHub. |
 | « introuvable, mais X existe » | Erreur de majuscules dans `page` ou dans le nom du dossier. |
-| Page sans réglages ni thème après une modification | L'empreinte CSP n'est plus à jour : `npm run generer`. |
 | Police différente de Marianne | Le CDN jsDelivr est bloqué par le réseau. La police système prend le relais, c'est normal. |
 | Ancienne version affichée | Cache du service worker : recharger avec Ctrl + F5, ou vérifier que `sw.js` a bien une nouvelle `VERSION`. |
 | Pas de bouton « Installer » | Normal en double-clic (`file://`) et sur iPad ; le panneau affiche alors la marche à suivre pour iOS. |
@@ -237,7 +234,8 @@ Pour tester l'installation et le hors ligne, il faut passer par `npm run apercu`
 
 - **Langue :** interface, messages, commentaires et documentation en **français**. Commits en anglais, avec les lignes d'attribution demandées.
 - **Aucune dépendance npm.** Les scripts n'utilisent que Node.js et le site n'utilise que des fichiers statiques. Ne pas réintroduire d'étape de compilation : le principe est « ouvrir `index.html` = voir la page ».
-- **Ne jamais modifier `outils.js` à la main.** Après toute modification de `Outils/`, du script du `<head>` ou des fichiers de l'accueil, lancer `npm run generer` et commiter les fichiers qu'il a modifiés.
+- **Ne jamais modifier `outils.js` à la main.** Après toute modification de `Outils/` ou des fichiers de l'accueil, lancer `npm run generer` et commiter les fichiers qu'il a modifiés.
+- **Pas de script intégré au HTML** : tout JavaScript va dans un fichier (`prefs.js`, `script.js`), sinon la CSP le bloque.
 - **Interface :** toute modification visuelle doit rester conforme à `CHARTE-UI.md` (et la charte doit être mise à jour si le design évolue).
 - **Style du code :** CSS par variables et sections numérotées ; couleurs du site uniquement via `var(--primaire)` / `var(--accent)` (jamais de couleur écrite en dur) ; JS en une seule fonction autonome, sans bibliothèque ; échapper tout texte injecté ; pas de gestionnaire d'événement dans le HTML (CSP).
 - **Accessibilité à maintenir :** contraste AA, zones tactiles d'au moins 44 px, focus visible, `aria-label` sur les boutons-icônes, respect de `prefers-reduced-motion` et de `[data-motion="reduce"]`.

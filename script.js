@@ -10,30 +10,18 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ================= 1. PRÉFÉRENCES D'AFFICHAGE ================= */
-  const KEY = 'apps1d-prefs', DEF = { theme: 'auto', text: '100', motion: 'auto', contrast: false };
-  const VALEURS = { theme: ['auto', 'light', 'dark'], text: ['100', '115', '130'], motion: ['auto', 'on', 'reduce'] };
-  const nettoyer = p => ({ // on ne garde que des valeurs connues (stockage local modifiable par l'utilisateur)
-    theme: VALEURS.theme.includes(p?.theme) ? p.theme : DEF.theme,
-    text: VALEURS.text.includes(String(p?.text)) ? String(p.text) : DEF.text,
-    motion: VALEURS.motion.includes(p?.motion) ? p.motion : DEF.motion,
-    contrast: p?.contrast === true
-  });
-  let prefs;
-  try { prefs = nettoyer(JSON.parse(localStorage.getItem(KEY))); } catch { prefs = { ...DEF }; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* navigation privée */ } };
+  const P = window.APPS1D_PREFS; // lecture, validation et application : voir prefs.js
+  let prefs = P.lire();
+  const save = () => P.enregistrer(prefs);
   const darkMq = mq('(prefers-color-scheme: dark)'), motionMq = mq('(prefers-reduced-motion: reduce)');
   const themeBtn = $('#theme-toggle'), metaTheme = $('meta[name="theme-color"]');
 
   function apply() {
-    const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && darkMq.matches);
-    root.dataset.theme = dark ? 'dark' : 'light';
-    root.dataset.motion = prefs.motion === 'reduce' || (prefs.motion === 'auto' && motionMq.matches) ? 'reduce' : 'full';
-    root.dataset.contrast = prefs.contrast ? 'high' : 'normal';
-    root.style.setProperty('--text-scale', prefs.text / 100);
+    const dark = P.appliquer(prefs);
     themeBtn.setAttribute('aria-label', dark ? 'Activer le mode clair' : 'Activer le mode sombre');
-    anim.refresh();
-    const cs = getComputedStyle(root); // barre du navigateur sur mobile : couleur de la palette (fond en sombre)
-    metaTheme.content = cs.getPropertyValue(dark ? '--bg' : '--primaire').trim();
+    const cs = getComputedStyle(root), couleur = v => cs.getPropertyValue(v).trim();
+    metaTheme.content = couleur(dark ? '--bg' : '--primaire'); // barre du navigateur sur mobile
+    anim.refresh(couleur('--primaire'), couleur('--accent'));
   }
   darkMq.addEventListener?.('change', () => prefs.theme === 'auto' && apply());
   motionMq.addEventListener?.('change', () => prefs.motion === 'auto' && apply());
@@ -47,15 +35,15 @@
   const dlg = $('#settings'), form = dlg.querySelector('form');
   const syncForm = () => {
     ['theme', 'text', 'motion'].forEach(n => { const r = form.querySelector(`[name="${n}"][value="${prefs[n]}"]`); if (r) r.checked = true; });
-    form.contrast.checked = !!prefs.contrast;
+    form.contrast.checked = prefs.contrast;
   };
   $('#settings-open').addEventListener('click', () => { syncForm(); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', ''); });
   form.addEventListener('change', e => {
     const t = e.target;
-    prefs = nettoyer({ ...prefs, [t.name]: t.type === 'checkbox' ? t.checked : t.value });
+    prefs = P.nettoyer({ ...prefs, [t.name]: t.type === 'checkbox' ? t.checked : t.value });
     save(); apply();
   });
-  $('#reset').addEventListener('click', () => { prefs = { ...DEF }; save(); apply(); syncForm(); });
+  $('#reset').addEventListener('click', () => { prefs = { ...P.DEF }; save(); apply(); syncForm(); });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // clic sur le fond = fermer
 
   /* ================= 2. RENDU DES OUTILS (window.APPS1D, défini dans outils.js) ================= */
@@ -79,8 +67,8 @@
   /* Catégorie active dans le menu */
   const spy = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
-    links.forEach(a => a.setAttribute('aria-current', a.hash === '#' + e.target.id));
     const a = linkOf(e.target.id);
+    links.forEach(l => l.setAttribute('aria-current', l === a));
     nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2, behavior: motionOn() ? 'smooth' : 'auto' });
   }), { rootMargin: '-35% 0px -60% 0px' });
 
@@ -110,23 +98,26 @@
       nav.scrollTo({ left: 0, behavior: motionOn() ? 'smooth' : 'auto' });
     }
   }, { threshold: [0, .5] }).observe(hero);
+  let hauteurHero = 1, defilementMax = 1; // mesurées au chargement et au redimensionnement seulement
+  const mesurer = () => { hauteurHero = hero.offsetHeight || 1; defilementMax = Math.max(1, root.scrollHeight - innerHeight); };
   const onScroll = raf(() => {
     if (!motionOn()) return;
-    const y = scrollY, max = Math.max(1, root.scrollHeight - innerHeight), p = Math.min(1, y / max);
-    bg.style.setProperty('--s', p.toFixed(4));
-    heroContent.style.setProperty('--h', Math.min(1, y / hero.offsetHeight).toFixed(3));
+    const y = scrollY;
+    bg.style.setProperty('--s', Math.min(1, y / defilementMax).toFixed(4));
+    heroContent.style.setProperty('--h', Math.min(1, y / hauteurHero).toFixed(3));
   });
   addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('load', mesurer); // après chargement de la police et des images
 
   /* ================= 5. SOURIS : cartes 3D + parallaxe ================= */
   if (fine) {
     d.addEventListener('pointermove', raf(e => {
       if (!motionOn()) return;
+      const card = e.target.closest?.('.card'), r = card?.getBoundingClientRect(); // lecture avant toute écriture
       bg.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3));
       bg.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3));
-      const card = e.target.closest?.('.card');
       if (!card) return;
-      const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       card.style.cssText = `--mx:${x * 100}%;--my:${y * 100}%;--ry:${(x - .5) * 4}deg;--rx:${(.5 - y) * 4}deg`;
     }), { passive: true });
     box.addEventListener('pointerout', e => {
@@ -138,9 +129,11 @@
   /* ================= 6. CONSTELLATION DU HERO ================= */
   const anim = (() => {
     const cv = hero.querySelector('canvas'), ctx = cv.getContext('2d');
-    const LINK = 120, LINK2 = LINK * LINK;
+    const LINK = 120, LINK2 = LINK * LINK, REPOUSSE2 = 150 * 150; // distances : liens entre points, zone autour de la souris
     let W = 0, H = 0, pts = [], mx = -1e4, my = -1e4, visible = true, running = false, ca = '', cb = '', timer;
+    const actif = () => visible && motionOn() && !d.hidden;
     const init = () => {
+      mesurer();
       const dpr = Math.min(devicePixelRatio || 1, 2);
       W = hero.clientWidth; H = hero.clientHeight;
       cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -150,31 +143,32 @@
       }));
     };
     const frame = () => {
-      if (!(running = visible && motionOn() && !d.hidden)) return;
+      if (!(running = actif())) return;
       ctx.clearRect(0, 0, W, H);
       for (const p of pts) {
         p.x += p.vx; p.y += p.vy;
         if (p.x < 0 || p.x > W) p.vx *= -1;
         if (p.y < 0 || p.y > H) p.vy *= -1;
         const dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy;
-        if (d2 < 22500) { const k = Math.sqrt(d2) || 1; p.x += dx / k * .8; p.y += dy / k * .8; }
+        if (d2 < REPOUSSE2) { const k = Math.sqrt(d2) || 1; p.x += dx / k * .8; p.y += dy / k * .8; }
       }
       ctx.lineWidth = 1;
       for (let i = 0; i < pts.length; i++) {
-        const a = pts[i], c = a.b ? cb : ca;
+        const a = pts[i];
+        ctx.strokeStyle = ctx.fillStyle = a.b ? cb : ca; // une couleur par point, pas par trait
         for (let j = i + 1; j < pts.length; j++) {
           const b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
           if (d2 < LINK2) {
-            ctx.strokeStyle = c; ctx.globalAlpha = (1 - Math.sqrt(d2) / LINK) * .2;
+            ctx.globalAlpha = (1 - Math.sqrt(d2) / LINK) * .2;
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
-        ctx.fillStyle = c; ctx.globalAlpha = .4;
+        ctx.globalAlpha = .4;
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill();
       }
       requestAnimationFrame(frame);
     };
-    const start = () => { if (!running && visible && motionOn() && !d.hidden) { running = true; requestAnimationFrame(frame); } };
+    const start = () => { if (!running && actif()) { running = true; requestAnimationFrame(frame); } };
     hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
     hero.addEventListener('pointerleave', () => { mx = my = -1e4; });
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(hero);
@@ -182,9 +176,8 @@
     addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(init, 200); });
     init();
     return {
-      refresh() { // appelé à chaque changement de préférences
-        const cs = getComputedStyle(root);
-        ca = cs.getPropertyValue('--primaire').trim(); cb = cs.getPropertyValue('--accent').trim();
+      refresh(primaire, accent) { // appelé à chaque changement de préférences
+        ca = primaire; cb = accent; mesurer(); // la taille du texte change la hauteur de la page
         if (motionOn()) { onScroll(); start(); }
         else { bg.style.removeProperty('--s'); heroContent.style.removeProperty('--h'); }
       }

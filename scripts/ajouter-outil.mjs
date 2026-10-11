@@ -1,10 +1,10 @@
 // Assistant : crée ou modifie la fiche outil.json d'un dossier déposé dans Outils/  →  npm run ajouter
-import { readdirSync, writeFileSync, existsSync, lstatSync } from 'node:fs';
+import { readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import { execFileSync } from 'node:child_process';
-import { RACINE, OUTILS, FICHE, FICHIER_CATEGORIES, COULEURS, lireJSON, slug, infosPage, construireCatalogue } from './catalogue.mjs';
+import { RACINE, OUTILS, FICHE, FICHIER_CATEGORIES, COULEURS, DESCRIPTION_MAX, lireJSON, slug, infosPage, listerDossiers, construireCatalogue } from './catalogue.mjs';
 
 /* ---------- Questions (clavier ou réponses collées en bloc) ---------- */
 const rl = createInterface({ input: stdin, output: stdout, terminal: stdin.isTTY });
@@ -37,7 +37,7 @@ const oui = async q => !/^n/i.test(await ligne(`${q} (O/n) : `));
 
 /* ---------- 1. Dossier de l'outil ---------- */
 console.log('\n=== Fiche d\'un outil (dossier Outils/) ===\n');
-const dossiers = readdirSync(OUTILS).filter(d => !/^[._]/.test(d) && lstatSync(join(OUTILS, d)).isDirectory()).sort();
+const dossiers = listerDossiers();
 if (!dossiers.length) { console.log('Aucun dossier dans Outils/ : glissez d\'abord le dossier de l\'outil dans Outils/.'); process.exit(1); }
 const sansFiche = dossiers.filter(d => !existsSync(join(OUTILS, d, FICHE)));
 const ordre = [...sansFiche, ...dossiers.filter(d => !sansFiche.includes(d))];
@@ -65,7 +65,7 @@ const proposition = {
 console.log(`\nOutil : Outils/${dossier}/${page}`);
 const fiche = {
   titre: await demander('Nom affiché', { defaut: proposition.titre }),
-  description: await demander('Description (une phrase)', { defaut: proposition.description, max: 160 }),
+  description: await demander('Description (une phrase)', { defaut: proposition.description, max: DESCRIPTION_MAX }),
   icone: await demander('Icône (un emoji)', { defaut: proposition.icone })
 };
 
@@ -85,8 +85,8 @@ if (!categorie) {
   };
 }
 fiche.categorie = categorie.id;
-if (page !== 'index.html') fiche.page = page;
-for (const k of ['ordre', 'url']) if (existante[k] !== undefined) fiche[k] = existante[k];
+Object.assign(fiche, { ...existante, ...fiche }); // garde les champs facultatifs déjà présents (ordre, url…)
+if (page === 'index.html') delete fiche.page; else fiche.page = page;
 
 /* ---------- 4. Enregistrement et vérification ---------- */
 console.log(`\n  ${categorie.icone} ${categorie.titre} › ${fiche.icone} ${fiche.titre}\n  ${fiche.description}\n  → Outils/${dossier}/${page}\n`);

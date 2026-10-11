@@ -56,5 +56,5 @@ La déposer dans un nouveau projet et demander à Claude de l'appliquer, ou l'in
 ## Sécurité
 
 À chaque mise à jour : fiches vérifiées (liens `https://` uniquement, pas de `../`, majuscules exactes),
-textes échappés à l'affichage, politique de sécurité (CSP) de la page recalculée, recherche de mots de passe,
+textes échappés à l'affichage, politique de sécurité (CSP) stricte sur la page, recherche de mots de passe,
 clés d'API et fichiers sensibles (`.sql`, `.env`, `.key`…) qui bloque la publication.

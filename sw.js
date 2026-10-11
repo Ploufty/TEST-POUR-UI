@@ -1,8 +1,8 @@
 /* Apps1D76 — service worker : fonctionnement hors ligne.
    VERSION et CORE sont mis à jour par « npm run generer » : les postes récupèrent la nouvelle version. */
-const VERSION = 'apps1d-dc4cb78762';
-const CORE = ["./","./index.html","./style.css","./script.js","./outils.js","./manifest.webmanifest","./icones/apple-touch-icon.png","./icones/icon-192.png","./icones/icon-512.png","./icones/icon-maskable-512.png","./icones/icon.svg","https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.15.3/dist/fonts/Marianne-Regular.woff2","https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.15.3/dist/fonts/Marianne-Bold.woff2"];
-const POLICES = 'https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@';
+const VERSION = 'apps1d-7847b878a3';
+const CORE = ["./","./index.html","./style.css","./prefs.js","./script.js","./outils.js","./manifest.webmanifest","./icones/apple-touch-icon.png","./icones/icon-192.png","./icones/icon-512.png","./icones/icon-maskable-512.png","./icones/icon.svg","https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.15.3/dist/fonts/Marianne-Regular.woff2","https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.15.3/dist/fonts/Marianne-Bold.woff2"];
+const DANS_CORE = new Set(CORE.map(u => new URL(u, self.registration.scope).href));
 
 self.addEventListener('install', e => {
   // allSettled : un fichier indisponible ne bloque pas l'installation
@@ -26,16 +26,19 @@ const horsLigne = () => new Response(
   { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 
 self.addEventListener('fetch', e => {
-  const req = e.request;
-  const origine = new URL(req.url).origin === location.origin;
-  if (req.method !== 'GET' || !(origine || req.url.startsWith(POLICES))) return;
-  const frais = req.mode === 'navigate' || (origine && req.url.split(/[?#]/)[0].endsWith('/outils.js'));
-  e.respondWith(frais
-    // Pages et liste des outils : réseau d'abord (toujours à jour), cache si hors ligne
-    ? fetch(req).then(res => put(req, res)).catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? horsLigne() : Response.error()))
-    // Autres fichiers : cache immédiat, mise à jour en arrière-plan
-    : caches.match(req).then(cached => {
-        const reseau = fetch(req).then(res => put(req, res)).catch(() => cached || Response.error());
-        return cached || reseau;
-      }));
+  const req = e.request, url = req.url.split('#')[0], duSite = new URL(url).origin === location.origin;
+  if (req.method !== 'GET' || !(duSite || DANS_CORE.has(url))) return; // autres sites : non gérés (sauf la police, listée dans CORE)
+  const reseau = () => fetch(req).then(res => put(req, res));
+  e.respondWith(
+    req.mode === 'navigate' || (duSite && url.split('?')[0].endsWith('/outils.js'))
+      // Pages et liste des outils : réseau d'abord (toujours à jour), cache si hors ligne
+      ? reseau().catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? horsLigne() : Response.error()))
+      : DANS_CORE.has(url)
+        // Fichiers de l'accueil : déjà en cache pour cette VERSION, inutile de les retélécharger
+        ? caches.match(req).then(enCache => enCache || reseau())
+        // Fichiers des outils : cache immédiat, mise à jour en arrière-plan
+        : caches.match(req).then(enCache => {
+            const maj = reseau().catch(() => enCache || Response.error());
+            return enCache || maj;
+          }));
 });

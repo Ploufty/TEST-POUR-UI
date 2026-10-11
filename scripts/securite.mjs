@@ -2,12 +2,9 @@
 // ✖ bloque la publication · ⚠ à examiner · ✔ conforme
 import { readdirSync, readFileSync, lstatSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { execSync } from 'node:child_process';
-import { RACINE } from './catalogue.mjs';
+import { RACINE, relatif as rel, lireJSON } from './catalogue.mjs';
 
-const PUB = RACINE.replace(/[\\/]$/, '');
 const bloquants = [], aExaminer = [];
-const rel = f => f.slice(PUB.length + 1).replace(/\\/g, '/');
 
 /* ---------- Inventaire des fichiers publiés ---------- */
 const fichiers = [];
@@ -19,11 +16,15 @@ const fichiers = [];
     else if (st.isDirectory()) parcourir(p);
     else fichiers.push({ p, taille: st.size });
   }
-})(PUB);
+})(RACINE);
 
-// 1. Fichiers qui ne doivent jamais être en ligne
-const INTERDITS = /(^|\/)(\.env(\..*)?|[^/]*\.(env|pem|key|p12|pfx|sql|sqlite|db|bak|zip|7z|tar|gz|log|psd|docx?|xlsx?|odt|ods))$/i;
-for (const { p } of fichiers) if (INTERDITS.test(rel(p))) (/\.(docx?|xlsx?|odt|ods|zip)$/i.test(p) ? aExaminer : bloquants).push(`${rel(p)} : type de fichier à ne pas publier (données, sauvegarde, secret ?).`);
+// 1. Types de fichiers sensibles : secrets et sauvegardes (bloquants), documents et archives zip (à examiner)
+const BLOQUANTS = /(^|\/)\.env(\..*)?$|\.(env|pem|key|p12|pfx|sql|sqlite|db|bak|7z|tar|gz|log|psd)$/i;
+const A_EXAMINER = /\.(zip|docx?|xlsx?|odt|ods)$/i;
+for (const { p } of fichiers) {
+  if (BLOQUANTS.test(rel(p))) bloquants.push(`${rel(p)} : fichier à ne jamais publier (secret, sauvegarde, données ?).`);
+  else if (A_EXAMINER.test(p)) aExaminer.push(`${rel(p)} : document ou archive publié, vérifier qu'il ne contient pas de données personnelles.`);
+}
 
 // 2. Secrets oubliés dans le code (clés, jetons, mots de passe)
 const SECRETS = [
@@ -45,29 +46,25 @@ for (const { p, taille } of fichiers) {
 }
 
 // 5. Page d'accueil durcie
-const accueil = readFileSync(join(PUB, 'index.html'), 'utf8');
+const accueil = readFileSync(join(RACINE, 'index.html'), 'utf8'), horsScripts = accueil.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 if (!/http-equiv="Content-Security-Policy"/.test(accueil)) bloquants.push('index.html : politique de sécurité (CSP) absente.');
-if (/\son[a-z]+\s*=/i.test(accueil.replace(/<script>[\s\S]*?<\/script>/g, ''))) bloquants.push('index.html : gestionnaire d\'événement dans le HTML (onclick=…), incompatible avec la CSP.');
+if (/\son[a-z]+\s*=/i.test(horsScripts)) bloquants.push('index.html : gestionnaire d\'événement dans le HTML (onclick=…), incompatible avec la CSP.');
 if (/<script\b[^>]*\bsrc=["'](https?:)?\/\//i.test(accueil)) bloquants.push('index.html : script externe chargé.');
-if (/javascript:/i.test(accueil.replace(/<script>[\s\S]*?<\/script>/g, ''))) bloquants.push('index.html : lien javascript: présent.');
+if (/javascript:/i.test(horsScripts)) bloquants.push('index.html : lien javascript: présent.');
 
 // 6. Gros fichiers (lenteur sur les réseaux d'école)
 for (const { p, taille } of fichiers) if (taille > 10e6) aExaminer.push(`${rel(p)} : ${(taille / 1e6).toFixed(1)} Mo, à alléger si possible.`);
 
-// 7. Dépendances npm (aucune aujourd'hui : les scripts n'utilisent que Node.js)
-const pkg = JSON.parse(readFileSync(join(RACINE, 'package.json'), 'utf8'));
-let audit = 'aucune dépendance externe';
-if (Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length) {
-  audit = 'non vérifiées (hors ligne)';
-  try { execSync('npm audit --audit-level=high', { cwd: RACINE, stdio: 'ignore', timeout: 30000 }); audit = 'aucune vulnérabilité importante'; }
-  catch (e) { if (e.status) bloquants.push('dépendances npm : vulnérabilité importante (npm audit).'); }
-}
+// 7. Dépendances npm : le projet n'en a aucune (règle du projet), toute dépendance ajoutée est bloquée
+const pkg = lireJSON(join(RACINE, 'package.json'));
+const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+if (deps.length) bloquants.push(`package.json : dépendance(s) ${deps.join(', ')} — le projet doit rester sans dépendance.`);
 
 /* ---------- Bilan ---------- */
 console.log(`\nContrôle de sécurité du projet (${fichiers.length} fichiers)`);
 if (!bloquants.some(b => b.startsWith('index.html'))) console.log('  ✔ accueil : politique de sécurité (CSP), aucun script externe ni événement dans le HTML');
 if (!bloquants.length) console.log('  ✔ aucun secret, fichier sensible ni lien symbolique publié');
-console.log(`  ✔ dépendances : ${audit}`);
+if (!deps.length) console.log('  ✔ aucune dépendance externe');
 aExaminer.forEach(a => console.log('  ⚠ ' + a));
 bloquants.forEach(b => console.log('  ✖ ' + b));
 if (bloquants.length) { console.error(`\n✖ ${bloquants.length} problème(s) bloquant(s) : publication refusée.\n`); process.exit(1); }

@@ -12,7 +12,7 @@ pages:
   script:
     - npm run generer
     - mkdir public
-    - cp -r index.html style.css script.js outils.js sw.js manifest.webmanifest icones Outils public/
+    - cp -r index.html style.css prefs.js script.js outils.js sw.js manifest.webmanifest icones Outils public/
     - if [ -f logo.png ]; then cp logo.png public/; fi
   artifacts:
     paths: [public]
